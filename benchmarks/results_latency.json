@@ -1,0 +1,67 @@
+{
+  "transform_vs_buffer": [
+    {
+      "buffer_size": 1,
+      "mean_us": 2.867,
+      "p95_us": 8.705
+    },
+    {
+      "buffer_size": 5,
+      "mean_us": 6.573,
+      "p95_us": 9.555
+    },
+    {
+      "buffer_size": 10,
+      "mean_us": 11.64,
+      "p95_us": 12.935
+    },
+    {
+      "buffer_size": 25,
+      "mean_us": 27.59,
+      "p95_us": 28.545
+    },
+    {
+      "buffer_size": 50,
+      "mean_us": 53.617,
+      "p95_us": 66.49
+    },
+    {
+      "buffer_size": 100,
+      "mean_us": 107.043,
+      "p95_us": 113.315
+    },
+    {
+      "buffer_size": 200,
+      "mean_us": 217.87,
+      "p95_us": 265.28
+    },
+    {
+      "buffer_size": 500,
+      "mean_us": 633.103,
+      "p95_us": 1341.01
+    }
+  ],
+  "network_profiles": [
+    {
+      "profile": "0 ms (local)",
+      "converged": true,
+      "mean_ack_ms": 2.08,
+      "p95_ack_ms": 3.67,
+      "throughput_ops_s": 194.29
+    },
+    {
+      "profile": "50-150 ms",
+      "converged": true,
+      "mean_ack_ms": 115.49,
+      "p95_ack_ms": 159.2,
+      "throughput_ops_s": 16.87
+    },
+    {
+      "profile": "50-500 ms",
+      "converged": true,
+      "mean_ack_ms": 323.51,
+      "p95_ack_ms": 505.11,
+      "throughput_ops_s": 6.26
+    }
+  ]
+}

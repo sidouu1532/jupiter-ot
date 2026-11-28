@@ -1,0 +1,47 @@
+[
+  {
+    "num_clients": 2,
+    "total_ops": 30,
+    "converged": true,
+    "elapsed_s": 0.733,
+    "throughput_ops_s": 40.92,
+    "mean_ack_ms": 28.15,
+    "p95_ack_ms": 38.34
+  },
+  {
+    "num_clients": 3,
+    "total_ops": 45,
+    "converged": true,
+    "elapsed_s": 0.824,
+    "throughput_ops_s": 54.64,
+    "mean_ack_ms": 31.03,
+    "p95_ack_ms": 41.84
+  },
+  {
+    "num_clients": 5,
+    "total_ops": 75,
+    "converged": true,
+    "elapsed_s": 0.843,
+    "throughput_ops_s": 88.95,
+    "mean_ack_ms": 31.62,
+    "p95_ack_ms": 40.96
+  },
+  {
+    "num_clients": 10,
+    "total_ops": 150,
+    "converged": true,
+    "elapsed_s": 0.916,
+    "throughput_ops_s": 163.74,
+    "mean_ack_ms": 34.1,
+    "p95_ack_ms": 41.7
+  },
+  {
+    "num_clients": 20,
+    "total_ops": 300,
+    "converged": true,
+    "elapsed_s": 1.086,
+    "throughput_ops_s": 276.24,
+    "mean_ack_ms": 37.88,
+    "p95_ack_ms": 50.39
+  }
+]

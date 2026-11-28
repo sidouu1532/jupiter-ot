@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jupiter OT — Éditeur Collaboratif Temps Réel</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Jupiter OT — Collaboration en temps réel</h1>
+        <p class="subtitle">
+          Éditeur de texte collaboratif synchronisé par l'algorithme Jupiter Operational Transformation.
+        </p>
+      </div>
+    </header>
+
+    <div class="card">
+      <label for="username-input">Votre nom ou pseudo (affiché aux autres participants)</label>
+      <input id="username-input" type="text" maxlength="32" placeholder="Ex: Alice" />
+    </div>
+
+    <div class="home-grid">
+      <section class="card">
+        <h2>Créer un document</h2>
+        <p class="subtitle" style="margin-bottom: 16px;">
+          Génère un nouvel espace de travail avec un lien unique à partager avec vos collaborateurs.
+        </p>
+        <button id="create-btn" type="button">Créer un nouveau document</button>
+        <p id="create-error" class="error-text hidden"></p>
+      </section>
+
+      <section class="card">
+        <h2>Rejoindre un document</h2>
+        <p class="subtitle" style="margin-bottom: 12px;">
+          Collez l'identifiant du document (ex: <code>a1b2c3d4</code>) ou le lien complet.
+        </p>
+        <form id="join-form">
+          <input
+            id="join-input"
+            type="text"
+            placeholder="ID ou URL du document..."
+            required
+          />
+          <button type="submit">Rejoindre</button>
+        </form>
+        <p id="join-error" class="error-text hidden"></p>
+      </section>
+    </div>
+  </div>
+
+  <script src="/js/home.js"></script>
+</body>
+</html>

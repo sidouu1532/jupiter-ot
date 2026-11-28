@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Éditeur Collaboratif OT (Jupiter)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --synced: #22c55e;
+      --awaiting: #f59e0b;
+      --buffered: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.9rem;
+    }
+    .controls input {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      width: 210px;
+    }
+    .controls button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #0f172a;
+    }
+    .badge.SYNCED { background: var(--synced); }
+    .badge.AWAITING_ACK { background: var(--awaiting); }
+    .badge.AWAITING_WITH_BUFFER { background: var(--buffered); color: #fff; }
+    .badge.OFFLINE { background: #64748b; color: #fff; }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      background: #0b1120;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.95rem;
+      line-height: 1.5;
+      resize: vertical;
+    }
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .delay-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .delay-row input[type="range"] { flex: 1; }
+    .log {
+      font-family: ui-monospace, monospace;
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      height: 95px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Éditeur Collaboratif Distribué — OT (Jupiter)</h1>
+    <div class="controls">
+      <label>Serveur WS :
+        <input id="ws-url" type="text" value="ws://127.0.0.1:8765" />
+      </label>
+      <button id="reconnect-btn">Reconnecter tous</button>
+    </div>
+  </header>
+
+  <main class="grid" id="editors"></main>
+
+  <script>
+    // =========================================================================
+    // 1. Moteur OT (miroir exact de ot/operations.py et ot/transform.py)
+    // =========================================================================
+
+    function applyOp(doc, op) {
+      if (op.type === "insert") {
+        return doc.slice(0, op.pos) + op.char + doc.slice(op.pos);
+      }
+      if (op.type === "delete") {
+        return doc.slice(0, op.pos) + doc.slice(op.pos + 1);
+      }
+      return doc; // noop
+    }
+
+    function transform(a, b) {
+      if (a.type === "noop" || b.type === "noop") {
+        return [a, b];
+      }
+      if (a.type === "insert" && b.type === "insert") {
+        if (a.pos < b.pos) {
+          return [a, { ...b, pos: b.pos + 1 }];
+        }
+        if (a.pos > b.pos) {
+          return [{ ...a, pos: a.pos + 1 }, b];
+        }
+        if (a.site_id < b.site_id) {
+          return [a, { ...b, pos: b.pos + 1 }];
+        }
+        return [{ ...a, pos: a.pos + 1 }, b];
+      }
+      if (a.type === "insert" && b.type === "delete") {
+        if (a.pos <= b.pos) {
+          return [a, { ...b, pos: b.pos + 1 }];
+        }
+        return [{ ...a, pos: a.pos - 1 }, b];
+      }
+      if (a.type === "delete" && b.type === "insert") {
+        const [bPrime, aPrime] = transform(b, a);
+        return [aPrime, bPrime];
+      }
+      if (a.type === "delete" && b.type === "delete") {
+        if (a.pos < b.pos) {
+          return [a, { ...b, pos: b.pos - 1 }];
+        }
+        if (a.pos > b.pos) {
+          return [{ ...a, pos: a.pos - 1 }, b];
+        }
+        return [{ type: "noop" }, { type: "noop" }];
+      }
+      throw new Error("Types d'opérations inconnus");
+    }
+
+    // =========================================================================
+    // 2. Ajustement du curseur lors d'une opération distante
+    // =========================================================================
+
+    function adjustSelection(selStart, selEnd, op) {
+      if (op.type === "insert") {
+        const newStart = op.pos <= selStart ? selStart + 1 : selStart;
+        const newEnd = op.pos <= selEnd ? selEnd + 1 : selEnd;
+        return [newStart, newEnd];
+      }
+      if (op.type === "delete") {
+        const newStart = op.pos < selStart ? Math.max(0, selStart - 1) : selStart;
+        const newEnd = op.pos < selEnd ? Math.max(0, selEnd - 1) : selEnd;
+        return [newStart, newEnd];
+      }
+      return [selStart, selEnd];
+    }
+
+    // Calcul du diff caractère par caractère entre l'ancien et le nouveau texte
+    function computeOpsFromDiff(oldText, newText, siteId) {
+      let prefix = 0;
+      const minLen = Math.min(oldText.length, newText.length);
+      while (prefix < minLen && oldText[prefix] === newText[prefix]) {
+        prefix++;
+      }
+      let oldSuffix = oldText.length;
+      let newSuffix = newText.length;
+      while (
+        oldSuffix > prefix &&
+        newSuffix > prefix &&
+        oldText[oldSuffix - 1] === newText[newSuffix - 1]
+      ) {
+        oldSuffix--;
+        newSuffix--;
+      }
+
+      const ops = [];
+      // Suppressions d'abord (toujours à l'indice `prefix` après chaque suppression)
+      const delCount = oldSuffix - prefix;
+      for (let i = 0; i < delCount; i++) {
+        ops.push({ type: "delete", pos: prefix, site_id: siteId });
+      }
+      // Insertions ensuite
+      const inserted = newText.slice(prefix, newSuffix);
+      for (let i = 0; i < inserted.length; i++) {
+        ops.push({ type: "insert", pos: prefix + i, char: inserted[i], site_id: siteId });
+      }
+      return ops;
+    }
+
+    // =========================================================================
+    // 3. Client Jupiter Web
+    // =========================================================================
+
+    class WebJupiterClient {
+      constructor(clientName, container) {
+        this.clientName = clientName;
+        this.siteId = null;
+        this.doc = "";
+        this.revision = 0;
+        this.pending = null;
+        this.buffer = [];
+        this.ws = null;
+        this.delayMs = 150;
+        this.sendQueue = Promise.resolve();
+
+        this._buildUI(container);
+      }
+
+      _buildUI(container) {
+        const card = document.createElement("section");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="card-header">
+            <strong>Client ${this.clientName}</strong>
+            <span class="badge OFFLINE" data-role="badge">OFFLINE</span>
+          </div>
+          <div class="meta">
+            <span data-role="rev">rév: -</span>
+            <span data-role="site">site_id: -</span>
+          </div>
+          <textarea data-role="editor" placeholder="Tapez ici..."></textarea>
+          <div class="delay-row">
+            <span>Délai simulé :</span>
+            <input type="range" min="0" max="600" step="50" value="${this.delayMs}" data-role="slider" />
+            <span data-role="delay-val">${this.delayMs} ms</span>
+          </div>
+          <div class="log" data-role="log"></div>
+        `;
+        container.appendChild(card);
+
+        this.badgeEl = card.querySelector('[data-role="badge"]');
+        this.revEl = card.querySelector('[data-role="rev"]');
+        this.siteEl = card.querySelector('[data-role="site"]');
+        this.textarea = card.querySelector('[data-role="editor"]');
+        this.sliderEl = card.querySelector('[data-role="slider"]');
+        this.delayValEl = card.querySelector('[data-role="delay-val"]');
+        this.logEl = card.querySelector('[data-role="log"]');
+
+        this.sliderEl.addEventListener("input", () => {
+          this.delayMs = Number(this.sliderEl.value);
+          this.delayValEl.textContent = `${this.delayMs} ms`;
+        });
+
+        this.textarea.addEventListener("input", () => this._onLocalInput());
+      }
+
+      get state() {
+        if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return "OFFLINE";
+        if (this.pending === null) return "SYNCED";
+        if (this.buffer.length === 0) return "AWAITING_ACK";
+        return "AWAITING_WITH_BUFFER";
+      }
+
+      _updateStatus() {
+        const st = this.state;
+        this.badgeEl.textContent = st;
+        this.badgeEl.className = `badge ${st}`;
+        this.revEl.textContent = `rév: ${this.revision}`;
+        this.siteEl.textContent = `site_id: ${this.siteId ?? "-"}`;
+      }
+
+      _log(msg) {
+        const ts = new Date().toLocaleTimeString("fr-FR", { hour12: false });
+        this.logEl.textContent = `[${ts}] ${msg}\n` + this.logEl.textContent.slice(0, 1200);
+      }
+
+      connect(baseUrl) {
+        if (this.ws) {
+          this.ws.close();
+        }
+        const sep = baseUrl.includes("?") ? "&" : "?";
+        this.ws = new WebSocket(`${baseUrl}${sep}client_id=${this.clientName}`);
+
+        this.ws.onopen = () => {
+          this._log("Connecté au serveur");
+          this._updateStatus();
+        };
+
+        this.ws.onclose = () => {
+          this._log("Déconnecté");
+          this._updateStatus();
+        };
+
+        this.ws.onmessage = (event) => {
+          const msg = JSON.parse(event.data);
+          if (msg.type === "init") {
+            this.siteId = msg.site_id;
+            this.doc = msg.doc;
+            this.revision = msg.revision;
+            this.pending = null;
+            this.buffer = [];
+            this.textarea.value = this.doc;
+            this._log(`Init rev=${this.revision}`);
+            this._updateStatus();
+          } else if (msg.type === "ack") {
+            this.revision += 1;
+            if (this.buffer.length > 0) {
+              this.pending = this.buffer.shift();
+              this._sendOp(this.pending, this.revision);
+            } else {
+              this.pending = null;
+            }
+            this._updateStatus();
+          } else if (msg.type === "op") {
+            this._onRemoteOp(msg.op);
+          }
+        };
+      }
+
+      _sendOp(op, revision) {
+        // File FIFO côté client pour préserver l'ordre avec le délai simulé
+        const delay = this.delayMs;
+        this.sendQueue = this.sendQueue.then(async () => {
+          if (delay > 0) {
+            await new Promise((r) => setTimeout(r, delay));
+          }
+          if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+            this.ws.send(JSON.stringify({
+              type: "op",
+              op,
+              revision,
+              client_id: this.clientName,
+            }));
+          }
+        });
+      }
+
+      _onLocalInput() {
+        if (this.siteId === null) return;
+        const newText = this.textarea.value;
+        const ops = computeOpsFromDiff(this.doc, newText, this.siteId);
+        for (const op of ops) {
+          this.doc = applyOp(this.doc, op);
+          if (this.pending === null) {
+            this.pending = op;
+            this._sendOp(op, this.revision);
+          } else {
+            this.buffer.push(op);
+          }
+        }
+        this._updateStatus();
+      }
+
+      _onRemoteOp(remoteOp) {
+        let op = remoteOp;
+        if (this.pending !== null) {
+          [this.pending, op] = transform(this.pending, op);
+        }
+        const nextBuffer = [];
+        for (const bufOp of this.buffer) {
+          const [bPrime, opPrime] = transform(bufOp, op);
+          nextBuffer.push(bPrime);
+          op = opPrime;
+        }
+        this.buffer = nextBuffer;
+
+        // Sauvegarder la sélection, appliquer l'op, restaurer le curseur ajusté
+        const hadFocus = document.activeElement === this.textarea;
+        const selStart = this.textarea.selectionStart;
+        const selEnd = this.textarea.selectionEnd;
+
+        this.doc = applyOp(this.doc, op);
+        this.revision += 1;
+        this.textarea.value = this.doc;
+
+        if (hadFocus || selStart !== undefined) {
+          const [newStart, newEnd] = adjustSelection(selStart, selEnd, op);
+          this.textarea.setSelectionRange(newStart, newEnd);
+        }
+
+        if (op.type !== "noop") {
+          this._log(`Distant ${op.type}(${op.pos}${op.char ? ",'" + op.char + "'" : ""})`);
+        }
+        this._updateStatus();
+      }
+    }
+
+    // =========================================================================
+    // 4. Initialisation (mode multi-éditeurs OU client réel unique via ?client=Nom)
+    // =========================================================================
+
+    const container = document.getElementById("editors");
+    const urlInput = document.getElementById("ws-url");
+    const reconnectBtn = document.getElementById("reconnect-btn");
+
+    // Détection automatique du protocole et de l'hôte :
+    //  - file:/// (ouverture directe)         → ws://127.0.0.1:8765
+    //  - http://127.0.0.1:8765  (même port)   → ws://127.0.0.1:8765
+    //  - https://abc.ngrok-free.app (tunnel)   → wss://abc.ngrok-free.app
+    let defaultWsUrl;
+    if (window.location.protocol === "file:") {
+      defaultWsUrl = "ws://127.0.0.1:8765";
+    } else {
+      const wsProto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      defaultWsUrl = `${wsProto}//${window.location.host}`;
+    }
+    urlInput.value = defaultWsUrl;
+
+    const params = new URLSearchParams(window.location.search);
+    const singleClient = params.get("client");
+
+    let clientNames = ["A", "B", "C"];
+    if (singleClient) {
+      clientNames = [singleClient];
+      container.style.gridTemplateColumns = "1fr";
+    }
+
+    const clients = clientNames.map((name) => new WebJupiterClient(name, container));
+
+    function connectAll() {
+      const url = urlInput.value.trim();
+      clients.forEach((c) => c.connect(url));
+    }
+
+    reconnectBtn.addEventListener("click", connectAll);
+    connectAll();
+  </script>
+</body>
+</html>

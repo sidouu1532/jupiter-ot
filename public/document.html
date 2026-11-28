@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Document — Jupiter OT</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Document <code id="doc-id-label">...</code></h1>
+        <p class="subtitle">Synchronisation Jupiter OT via Socket.IO</p>
+      </div>
+      <div class="row">
+        <button id="copy-link-btn" type="button">Copier le lien de partage</button>
+        <a href="/" style="text-decoration: none;">
+          <button type="button" class="secondary">Accueil</button>
+        </a>
+      </div>
+    </header>
+
+    <div id="cold-start-banner" class="banner hidden">
+      Connexion au serveur en cours... Sur l'offre gratuite Render, le réveil du serveur après inactivité peut prendre jusqu'à 30 à 50 secondes.
+    </div>
+
+    <div id="error-banner" class="banner error hidden"></div>
+
+    <div class="editor-layout">
+      <section class="card">
+        <div class="meta-bar">
+          <div class="row">
+            <span id="status-badge" class="badge CONNECTING">CONNECTING</span>
+            <span id="rev-label">rév: 0</span>
+            <span id="site-label">site_id: -</span>
+          </div>
+          <span id="char-count">0 caractères</span>
+        </div>
+
+        <textarea
+          id="editor"
+          placeholder="Chargement du document..."
+          disabled
+        ></textarea>
+
+        <div id="log" class="log"></div>
+      </section>
+
+      <aside class="card">
+        <h2>Participants (<span id="participants-count">0</span>)</h2>
+        <ul id="participants-list" class="participants-list"></ul>
+
+        <div style="margin-top: 16px;">
+          <label for="username-edit">Votre pseudo</label>
+          <input id="username-edit" type="text" maxlength="32" placeholder="Anonyme" />
+          <button id="reconnect-name-btn" type="button" class="secondary" style="width: 100%;">
+            Mettre à jour
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/editor.js"></script>
+</body>
+</html>
