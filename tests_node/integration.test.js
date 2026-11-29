@@ -4,7 +4,7 @@ import { io as ioClient } from "socket.io-client";
 
 import { createApp } from "../server.js";
 import { DocumentStore } from "../src/storage/documentStore.js";
-import { JupiterClientState } from "../public/js/ot.js";
+import { JupiterClientState, computeOpsFromDiff } from "../public/js/ot.js";
 
 function waitForEvent(socket, event) {
   return new Promise((resolve) => {
@@ -165,4 +165,39 @@ test("Persistance après redémarrage simulé avec DocumentStore partagé", asyn
   c2.socket.disconnect();
   await app2.shutdown();
   app2.httpServer.close();
+});
+
+test("Import de document via computeOpsFromDiff converge vers tous les clients", async () => {
+  const store = new DocumentStore({ databaseUrl: "" });
+  const { httpServer, sessions, shutdown } = await createApp({ store });
+
+  await new Promise((r) => httpServer.listen(0, "127.0.0.1", r));
+  const baseUrl = `http://127.0.0.1:${httpServer.address().port}`;
+
+  try {
+    const res = await fetch(`${baseUrl}/api/documents`, { method: "POST" });
+    const { id: docId } = await res.json();
+
+    const c1 = await connectTestClient(baseUrl, docId, "Alice");
+    const c2 = await connectTestClient(baseUrl, docId, "Bob");
+
+    const importedContent = "Bonjour Jupiter OT!\nLigne 2 du fichier importe.";
+    const ops = computeOpsFromDiff(c1.state.doc, importedContent, c1.state.siteId);
+    for (const op of ops) {
+      c1.sendLocalOp(op);
+    }
+
+    await new Promise((r) => setTimeout(r, 300));
+
+    const session = sessions.get(docId);
+    assert.equal(c1.state.doc, importedContent);
+    assert.equal(c2.state.doc, importedContent);
+    assert.equal(session.otServer.doc, importedContent);
+
+    c1.socket.disconnect();
+    c2.socket.disconnect();
+  } finally {
+    await shutdown();
+    httpServer.close();
+  }
 });

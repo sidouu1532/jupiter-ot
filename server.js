@@ -200,7 +200,7 @@ export async function createApp({
   });
 
   io.on("connection", (socket) => {
-    const rateLimiter = new SocketRateLimiter(80);
+    const rateLimiter = new SocketRateLimiter(500);
     let currentDocId = null;
     let currentSiteId = null;
     let currentUsername = "Anonyme";

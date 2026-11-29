@@ -8,6 +8,9 @@ const docIdMatch = window.location.pathname.match(/\/document\/([a-zA-Z0-9_-]+)/
 const docId = docIdMatch ? docIdMatch[1] : null;
 
 const docIdLabel = document.getElementById("doc-id-label");
+const exportBtn = document.getElementById("export-btn");
+const importBtn = document.getElementById("import-btn");
+const importFileInput = document.getElementById("import-file-input");
 const copyLinkBtn = document.getElementById("copy-link-btn");
 const coldStartBanner = document.getElementById("cold-start-banner");
 const errorBanner = document.getElementById("error-banner");
@@ -70,6 +73,69 @@ copyLinkBtn.addEventListener("click", async () => {
     }, 2000);
   } catch {
     prompt("Copiez ce lien :", window.location.href);
+  }
+});
+
+exportBtn.addEventListener("click", () => {
+  const blob = new Blob([client.doc], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${docId || "document"}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  log(`Document exporté (${client.doc.length} caractères)`);
+});
+
+importBtn.addEventListener("click", () => {
+  if (!connected || client.siteId === null) {
+    errorBanner.textContent = "Connectez-vous au document avant d'importer un fichier.";
+    errorBanner.classList.remove("hidden");
+    return;
+  }
+  importFileInput.value = "";
+  importFileInput.click();
+});
+
+importFileInput.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+
+  if (file.size > 500_000) {
+    errorBanner.textContent = "Fichier trop volumineux (maximum 500 Ko).";
+    errorBanner.classList.remove("hidden");
+    return;
+  }
+
+  try {
+    const rawText = await file.text();
+    const normalizedText = rawText.replace(/\r\n/g, "\n");
+    if (normalizedText.length > 500_000) {
+      errorBanner.textContent = "Contenu trop long (maximum 500 000 caractères).";
+      errorBanner.classList.remove("hidden");
+      return;
+    }
+
+    errorBanner.classList.add("hidden");
+    const ops = computeOpsFromDiff(client.doc, normalizedText, client.siteId);
+    for (const op of ops) {
+      const toSend = client.generateLocal(op);
+      if (toSend) {
+        socket.emit("op", {
+          docId,
+          op: toSend.op,
+          revision: toSend.revision,
+        });
+      }
+    }
+    editorEl.value = client.doc;
+    updateUI();
+    log(`Importé "${file.name}" (${ops.length} opérations)`);
+  } catch (err) {
+    errorBanner.textContent = `Erreur lors de l'import : ${err.message}`;
+    errorBanner.classList.remove("hidden");
   }
 });
 

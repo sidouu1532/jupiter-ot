@@ -14,6 +14,14 @@
         <p class="subtitle">Synchronisation Jupiter OT via Socket.IO</p>
       </div>
       <div class="row">
+        <button id="export-btn" type="button" class="secondary">Exporter (.txt)</button>
+        <button id="import-btn" type="button" class="secondary">Importer</button>
+        <input
+          id="import-file-input"
+          type="file"
+          accept=".txt,.md,.csv,.log,.json,text/*"
+          class="hidden"
+        />
         <button id="copy-link-btn" type="button">Copier le lien de partage</button>
         <a href="/" style="text-decoration: none;">
           <button type="button" class="secondary">Accueil</button>
